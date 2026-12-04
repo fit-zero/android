@@ -1,0 +1,128 @@
+{
+  "entities": {
+    "UserSettingsBackup": {
+      "title": "UserSettingsBackup",
+      "description": "Cloud-backed user notification, assistant, and auto-backup preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "offlinePreferred": { "type": "boolean", "description": "Prefer offline basic command mode" },
+        "voiceAutoLoop": { "type": "boolean", "description": "Continuous real-time voice loop enabled" },
+        "notifyTasks": { "type": "boolean", "description": "Real-time task notifications" },
+        "notifyNews": { "type": "boolean", "description": "Breaking news notifications" },
+        "notifyComms": { "type": "boolean", "description": "Chat and email notifications" },
+        "notifyBackup": { "type": "boolean", "description": "Cloud auto-backup notifications" },
+        "quietStartHour": { "type": "integer", "description": "Quiet hours start (0-23)" },
+        "quietEndHour": { "type": "integer", "description": "Quiet hours end (0-23)" },
+        "lastBackupLabel": { "type": "string", "description": "Human-readable backup status" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": [
+        "userId", "displayName", "offlinePreferred", "voiceAutoLoop",
+        "notifyTasks", "notifyNews", "notifyComms", "notifyBackup",
+        "quietStartHour", "quietEndHour", "lastBackupLabel",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "DailyTask": {
+      "title": "DailyTask",
+      "description": "Daily task tracked in the personal assistant dashboard and synced to cloud.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "title": { "type": "string", "description": "Task title" },
+        "category": { "type": "string", "enum": ["WORK", "PERSONAL", "COMMS", "HEALTH"] },
+        "priority": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "completed": { "type": "boolean", "description": "Completion flag" },
+        "dueHour": { "type": "integer", "description": "Due hour 0..23" },
+        "dueMinute": { "type": "integer", "description": "Due minute 0..59" },
+        "dateKey": { "type": "string", "description": "ISO date yyyy-MM-dd" },
+        "notes": { "type": "string", "description": "Optional task notes" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": [
+        "userId", "title", "category", "priority", "completed",
+        "dueHour", "dueMinute", "dateKey", "createdAt", "updatedAt"
+      ]
+    },
+    "AssistantMessageBackup": {
+      "title": "AssistantMessageBackup",
+      "description": "Synced conversation history between user and Thai AI assistant.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "role": { "type": "string", "enum": ["USER", "ASSISTANT", "SYSTEM"] },
+        "content": { "type": "string", "description": "Message text" },
+        "offlineGenerated": { "type": "boolean", "description": "True if handled by offline engine" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "role", "content", "offlineGenerated", "createdAt", "updatedAt"]
+    },
+    "MediaBookmark": {
+      "title": "MediaBookmark",
+      "description": "Cloud backup of local/Drive/Photos media and file bookmarks.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "title": { "type": "string", "description": "Display title" },
+        "mediaType": { "type": "string", "enum": ["AUDIO", "VIDEO", "FILE"] },
+        "sourceType": { "type": "string", "enum": ["LOCAL", "GOOGLE_DRIVE", "GOOGLE_PHOTOS", "STREAM_URL"] },
+        "uriString": { "type": "string", "description": "URI or Drive/Photos link" },
+        "sizeBytes": { "type": "integer", "description": "File size in bytes" },
+        "lastModifiedMs": { "type": "integer", "description": "Last modified epoch millis" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": [
+        "userId", "title", "mediaType", "sourceType", "uriString",
+        "sizeBytes", "lastModifiedMs", "createdAt", "updatedAt"
+      ]
+    },
+    "CommMessageDraft": {
+      "title": "CommMessageDraft",
+      "description": "Summarized chat/email thread and AI-drafted reply.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "platform": { "type": "string", "enum": ["EMAIL", "LINE", "MESSENGER", "FACEBOOK"] },
+        "senderName": { "type": "string", "description": "Sender or thread name" },
+        "originalText": { "type": "string", "description": "Incoming message text" },
+        "aiSummary": { "type": "string", "description": "AI Thai summary" },
+        "draftReply": { "type": "string", "description": "AI drafted reply" },
+        "sentFlag": { "type": "boolean", "description": "Whether reply was sent" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": [
+        "userId", "platform", "senderName", "originalText",
+        "aiSummary", "draftReply", "sentFlag", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserSettingsBackup" },
+      "description": "User settings and cloud auto-backup status document."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/DailyTask" },
+      "description": "User daily tasks for dashboard analytics and cloud backup."
+    },
+    "/users/{userId}/chat_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/AssistantMessageBackup" },
+      "description": "User AI assistant conversation history backup."
+    },
+    "/users/{userId}/media_bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/MediaBookmark" },
+      "description": "User media and Google Drive/Photos playback bookmarks."
+    },
+    "/users/{userId}/comm_drafts/{draftId}": {
+      "schema": { "$ref": "#/entities/CommMessageDraft" },
+      "description": "User summarized messages and drafted replies across Email/LINE/Messenger/Facebook."
+    }
+  }
+}

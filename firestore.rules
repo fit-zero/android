@@ -1,0 +1,239 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() <= 100 &&
+             data.offlinePreferred is bool &&
+             data.voiceAutoLoop is bool &&
+             data.notifyTasks is bool &&
+             data.notifyNews is bool &&
+             data.notifyComms is bool &&
+             data.notifyBackup is bool &&
+             data.quietStartHour is int && data.quietStartHour >= 0 && data.quietStartHour <= 23 &&
+             data.quietEndHour is int && data.quietEndHour >= 0 && data.quietEndHour <= 23 &&
+             data.lastBackupLabel is string && data.lastBackupLabel.size() <= 100 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDailyTask(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.category is string && data.category in ['WORK', 'PERSONAL', 'COMMS', 'HEALTH'] &&
+             data.priority is string && data.priority in ['HIGH', 'MEDIUM', 'LOW'] &&
+             data.completed is bool &&
+             data.dueHour is int && data.dueHour >= 0 && data.dueHour <= 23 &&
+             data.dueMinute is int && data.dueMinute >= 0 && data.dueMinute <= 59 &&
+             data.dateKey is string && data.dateKey.size() >= 8 && data.dateKey.size() <= 20 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAssistantMessage(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.role is string && data.role in ['USER', 'ASSISTANT', 'SYSTEM'] &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 8000 &&
+             data.offlineGenerated is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMediaBookmark(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.mediaType is string && data.mediaType in ['AUDIO', 'VIDEO', 'FILE'] &&
+             data.sourceType is string && data.sourceType in ['LOCAL', 'GOOGLE_DRIVE', 'GOOGLE_PHOTOS', 'STREAM_URL'] &&
+             data.uriString is string && data.uriString.size() >= 1 && data.uriString.size() <= 1000 &&
+             data.sizeBytes is int && data.sizeBytes >= 0 &&
+             data.lastModifiedMs is int && data.lastModifiedMs >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCommDraft(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.platform is string && data.platform in ['EMAIL', 'LINE', 'MESSENGER', 'FACEBOOK'] &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120 &&
+             data.originalText is string && data.originalText.size() >= 1 && data.originalText.size() <= 4000 &&
+             data.aiSummary is string && data.aiSummary.size() <= 2000 &&
+             data.draftReply is string && data.draftReply.size() <= 2000 &&
+             data.sentFlag is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'offlinePreferred', 'voiceAutoLoop',
+                         'notifyTasks', 'notifyNews', 'notifyComms', 'notifyBackup',
+                         'quietStartHour', 'quietEndHour', 'lastBackupLabel',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'offlinePreferred', 'voiceAutoLoop',
+                         'notifyTasks', 'notifyNews', 'notifyComms', 'notifyBackup',
+                         'quietStartHour', 'quietEndHour', 'lastBackupLabel',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserSettings(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserSettings(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'offlinePreferred', 'voiceAutoLoop',
+                         'notifyTasks', 'notifyNews', 'notifyComms', 'notifyBackup',
+                         'quietStartHour', 'quietEndHour', 'lastBackupLabel', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'category', 'priority', 'completed',
+                           'dueHour', 'dueMinute', 'dateKey', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'category', 'priority', 'completed',
+                           'dueHour', 'dueMinute', 'dateKey', 'notes', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidDailyTask(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidDailyTask(incoming(), userId) &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'category', 'priority', 'completed',
+                             'dueHour', 'dueMinute', 'dateKey', 'notes', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      match /chat_messages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(messageId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'role', 'content', 'offlineGenerated', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'role', 'content', 'offlineGenerated', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidAssistantMessage(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(messageId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidAssistantMessage(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['content', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(messageId);
+      }
+
+      match /media_bookmarks/{bookmarkId} {
+        allow get: if isOwner(userId) && isValidId(bookmarkId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(bookmarkId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'mediaType', 'sourceType', 'uriString',
+                           'sizeBytes', 'lastModifiedMs', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'mediaType', 'sourceType', 'uriString',
+                           'sizeBytes', 'lastModifiedMs', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidMediaBookmark(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(bookmarkId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidMediaBookmark(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'sizeBytes', 'lastModifiedMs', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(bookmarkId);
+      }
+
+      match /comm_drafts/{draftId} {
+        allow get: if isOwner(userId) && isValidId(draftId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(draftId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'platform', 'senderName', 'originalText',
+                           'aiSummary', 'draftReply', 'sentFlag', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'platform', 'senderName', 'originalText',
+                           'aiSummary', 'draftReply', 'sentFlag', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCommDraft(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(draftId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidCommDraft(incoming(), userId) &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['aiSummary', 'draftReply', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['draftReply', 'sentFlag', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(draftId);
+      }
+    }
+  }
+}

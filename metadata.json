@@ -1,0 +1,6 @@
+{
+  "name": "คู่คิด เอไอ",
+  "description": "ผู้ช่วยส่วนตัวเอไอภาษาไทยแบบเรียลไทม์ พร้อมข่าว เพลง วิดีโอ จัดการไฟล์ และแดชบอร์ดงานรายวัน",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
